@@ -98,7 +98,7 @@ sudo cat /dev/chardev_demo                   # 输出 abc
 
 - **共享缓冲**：一个 4096 字节的内核缓冲（`kzalloc` 分配，初始全零）。所有打开的文件描述符看到的是同一份数据，但每个文件描述符有各自独立的读写位置。
 - **read**：从当前位置拷贝到用户态；到末尾返回 0。拷贝失败返回 `-EFAULT`。
-- **lseek**：`file_operations` 显式挂上 `default_llseek`（字符设备不设置 `.llseek` 时内核默认是 `no_llseek`，会返回 `ESPIPE`），因此支持 `SEEK_SET`/`SEEK_CUR`/`SEEK_END`。
+- **lseek**：由 `chardev_llseek()` 实现 `SEEK_SET`/`SEEK_CUR`/`SEEK_END`，其中 `SEEK_END` 以当前有效长度为准，结果小于 0 返回 `-EINVAL`。（字符设备不设置 `.llseek` 时内核默认是 `no_llseek`，会返回 `ESPIPE`；而 `default_llseek` 按 inode 的 `i_size` 计算，字符设备上恒为 0，满足不了“文件末尾 = 数据末尾”的语义。）
 - **write**：从当前位置写入；写满容量时做**短写**（返回实际写入的字节数），位置已经在容量末尾还继续写则返回 `-ENOSPC`。写入超过当前长度的位置时，中间的空洞保持为零。
 - **互斥**：缓冲区、长度和统计计数由一把 `mutex` 保护；`read/write` 用 `mutex_lock_interruptible`，可被信号打断。
 

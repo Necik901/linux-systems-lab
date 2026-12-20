@@ -12,8 +12,9 @@
  *   - Three ioctls: CHARDEV_IOC_GET_LEN, CHARDEV_IOC_RESET,
  *     CHARDEV_IOC_GET_STATS (see chardev_uapi.h).
  *   - One mutex serialises every access to the shared buffer and counters.
- *   - lseek() works through default_llseek(), so each fd can seek within the
- *     shared buffer (a char device returns ESPIPE unless .llseek is set).
+ *   - lseek() is implemented in chardev_llseek(): SEEK_END is relative to the
+ *     current valid length. (default_llseek would use i_size, which is always
+ *     0 on a char device, and a missing .llseek makes the kernel return ESPIPE.)
  *
  * Known limits (on purpose, this is the smallest runnable version)
  *   - One device instance, no poll/mmap, no 32-bit compat ioctl.
@@ -185,6 +186,38 @@ static long chardev_ioctl(struct file *filp, unsigned int cmd,
 	return ret;
 }
 
+static loff_t chardev_llseek(struct file *filp, loff_t offset, int whence)
+{
+	loff_t newpos;
+
+	if (mutex_lock_interruptible(&chardev_lock))
+		return -ERESTARTSYS;
+
+	switch (whence) {
+	case SEEK_SET:
+		newpos = offset;
+		break;
+	case SEEK_CUR:
+		newpos = filp->f_pos + offset;
+		break;
+	case SEEK_END:
+		newpos = (loff_t)chardev_len + offset;
+		break;
+	default:
+		mutex_unlock(&chardev_lock);
+		return -EINVAL;
+	}
+
+	if (newpos < 0) {
+		mutex_unlock(&chardev_lock);
+		return -EINVAL;
+	}
+
+	filp->f_pos = newpos;
+	mutex_unlock(&chardev_lock);
+	return newpos;
+}
+
 static const struct file_operations chardev_fops = {
 	.owner          = THIS_MODULE,
 	.open           = chardev_open,
@@ -192,7 +225,7 @@ static const struct file_operations chardev_fops = {
 	.read           = chardev_read,
 	.write          = chardev_write,
 	.unlocked_ioctl = chardev_ioctl,
-	.llseek         = default_llseek, /* lets lseek() move *ppos; the default is no_llseek (ESPIPE) */
+	.llseek         = chardev_llseek, /* SEEK_END = current valid length (see above) */
 };
 
 static int __init chardev_init(void)

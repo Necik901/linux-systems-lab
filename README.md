@@ -6,7 +6,7 @@
 
 | 目录 | 内容 | 验证方式 |
 | --- | --- | --- |
-| [`char-driver/`](char-driver/) | 字符设备驱动 `chardev_demo`：`open/read/write/ioctl`、设备节点自动创建、带错误回滚的 `init/exit` | 编译 → `insmod` → 用户态测试程序（24 项检查）→ `rmmod` |
+| [`char-driver/`](char-driver/) | 字符设备驱动 `chardev_demo`：`open/read/write/ioctl`、设备节点自动创建、带错误回滚的 `init/exit` | 编译 → `insmod` → 用户态测试程序（39 项检查）→ `rmmod` |
 | [`epoll-echo/`](epoll-echo/) | 单线程、边沿触发（`EPOLLET`）的 TCP 回显服务器，带每连接输出缓冲和背压 | 编译 → 启动 → Python 集成测试（小包、逐字节、半关闭、1 MiB 大包、32 并发客户端） |
 
 CI（GitHub Actions，`ubuntu-latest`）每次推送都会在真实 Linux 内核上完成：编译模块、`insmod` 加载、跑完所有读写/ioctl 检查、`rmmod` 卸载，再编译并压测 epoll 服务器。上面的徽章即最近一次结果。
@@ -82,7 +82,7 @@ sudo ./test.sh        # 或 make test
 ```bash
 sudo insmod chardev_demo.ko
 ls -l /dev/chardev_demo
-./tests/test_chardev /dev/chardev_demo      # 24 项检查，退出码 0 即全部通过
+./tests/test_chardev /dev/chardev_demo      # 39 项检查，退出码 0 即全部通过
 sudo rmmod chardev_demo
 dmesg | tail -n 5                           # 应看到 loaded / unloaded 两行
 ```
@@ -122,7 +122,7 @@ class_create 失败        → cdev_del → unregister_chrdev_region → 释放�
 device_create 失败       → class_destroy → cdev_del → unregister_chrdev_region → 释放缓冲
 ```
 
-`exit` 对称地拆除所有资源。`test_chardev` 的 24 项检查覆盖：复位、写入/长度/回读/EOF、覆盖写不改长度、追加写、统计计数、写满截断与 `ENOSPC`、复位清零、未知 ioctl 返回 `ENOTTY`、第二个文件描述符看到共享缓冲且 `open_count` 正确增减。
+`exit` 对称地拆除所有资源。`test_chardev` 的 39 项检查覆盖：复位、写入/长度/回读/EOF、覆盖写不改长度、追加写、统计计数、写满截断与 `ENOSPC`、复位清零、未知 ioctl 返回 `ENOTTY`、第二个文件描述符看到共享缓冲且 `open_count` 正确增减。
 
 ### 已知边界（刻意保留的最小实现）
 

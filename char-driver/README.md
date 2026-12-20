@@ -8,7 +8,7 @@
 | --- | --- |
 | `chardev_demo.c` | 驱动本体：设备注册、udev 节点创建、读写与 ioctl、出错回滚 |
 | `chardev_uapi.h` | 内核与用户态共享的 ioctl 命令与统计结构定义 |
-| `tests/test_chardev.c` | 用户态测试程序（24 项检查） |
+| `tests/test_chardev.c` | 用户态测试程序（39 项检查） |
 | `test.sh` | `insmod` → 等待节点（必要时 `mknod` 回退）→ 跑测试 → `rmmod` |
 | `Kbuild` / `Makefile` | kbuild 片段与统一构建入口 |
 

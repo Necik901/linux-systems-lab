@@ -1,0 +1,25 @@
+# Kernel module build artifacts
+*.ko
+*.o
+*.mod
+*.mod.c
+*.mod.o
+.*.cmd
+*.order
+*.symvers
+Module.markers
+.tmp_versions/
+
+# Userspace binaries
+char-driver/tests/test_chardev
+epoll-echo/echo_server
+
+# Editors / OS
+*.swp
+.vscode/
+.idea/
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc

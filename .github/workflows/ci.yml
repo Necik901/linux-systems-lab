@@ -1,0 +1,55 @@
+name: build-and-test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner environment
+        run: |
+          uname -a
+          cc --version | head -n 1
+          python3 --version
+
+      - name: Install build tools and kernel headers
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential
+          KVER="$(uname -r)"
+          if ! sudo apt-get install -y -qq "linux-headers-${KVER}"; then
+            echo "exact headers for ${KVER} unavailable, falling back to linux-headers-generic"
+            sudo apt-get install -y -qq linux-headers-generic
+            KDIR="$(ls -d /usr/src/linux-headers-*-generic | sort -V | tail -n 1)"
+            sudo ln -sfn "${KDIR}" "/lib/modules/${KVER}/build"
+          fi
+          test -d "/lib/modules/${KVER}/build"
+
+      - name: Char driver - build, insmod, read/write/ioctl tests, rmmod
+        run: |
+          set -euo pipefail
+          make -C char-driver
+          sudo bash char-driver/test.sh
+
+      - name: epoll echo server - build and integration tests
+        run: |
+          set -euo pipefail
+          make -C epoll-echo
+          ./epoll-echo/echo_server 19000 >/tmp/echo_server.log 2>&1 &
+          pid=$!
+          sleep 0.5
+          rc=0
+          python3 epoll-echo/tests/test_echo.py 127.0.0.1 19000 || rc=$?
+          kill -TERM "$pid" 2>/dev/null || true
+          wait "$pid" 2>/dev/null || true
+          echo "--- server log ---"
+          cat /tmp/echo_server.log
+          exit "$rc"
